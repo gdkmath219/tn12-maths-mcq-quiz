@@ -1,5 +1,7 @@
 # Class 12 Maths MCQ Quiz — Tamil Nadu State Board
 
+**▶ Live quiz: https://gdkmath219.github.io/tn12-maths-mcq-quiz/**
+
 An interactive quiz with **all 250 one-mark MCQs** from the Tamil Nadu State Board Class 12 Mathematics textbook (English medium, Volumes 1 and 2). Every question is shown exactly as printed in the book, with the answer key from the back of the book.
 
 | Chapter | Exercise | Questions |
