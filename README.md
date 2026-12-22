@@ -26,17 +26,3 @@ An interactive quiz with **all 250 one-mark MCQs** from the Tamil Nadu State Boa
 - **My mistakes / Bookmarked** lists, test history and progress saved in the browser.
 - Works on desktop, tablet and phone; open `index.html` directly — no server needed.
 
-## Rebuilding the questions
-`js/choices.js` maps each question ID to the prompt height and four answer rectangles in the original PNG's pixel coordinates. If a rebuilt image changes layout, update its rectangles and any masks for overlapping lines.
-
-`tools/extract.py` crops every question from the textbook PDFs and reads the answer grids (needs Python with PyMuPDF and Pillow):
-```
-py tools/extract.py           # writes questions/*.png and js/data.js
-py tools/sheets.py OUT_DIR    # contact sheets for visual checking
-```
-
-## Tests
-```
-npm i playwright-core   (in any temp folder; set NODE_PATH to its node_modules)
-node tests/e2e.js       # headless Microsoft Edge: all 250 answers, practice, test, mobile layout
-```
