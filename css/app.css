@@ -92,9 +92,12 @@ main { margin-left: var(--side); flex: 1; min-width: 0; padding: 22px clamp(12px
 .qcard { background: #fff; border: 1px solid #eef2f7; border-radius: 12px; padding: 10px; overflow-x: auto; }
 .qimg { display: block; height: auto; width: 100%; }
 .qcard.wide { position: relative; }
-.qcard.wide::after { content: "swipe → to see all options"; position: sticky; left: 0; display: block; font-size: .72rem; color: var(--muted); padding: 2px 4px 0; }
-.opts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0 6px; }
-.opt { padding: 12px 0; font: inherit; font-size: 1.1rem; font-weight: 700; border: 2px solid var(--line); border-radius: 12px; background: #fff; cursor: pointer; color: var(--ink2); transition: border-color .15s, background .15s, transform .1s; }
+.qcard.wide::after { content: "swipe → to see more"; position: sticky; left: 0; display: block; font-size: .72rem; color: var(--muted); padding: 2px 4px 0; }
+.opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 14px 0 6px; }
+.opts.stacked { grid-template-columns: minmax(0, 1fr); }
+.opt { padding: 12px 14px; min-height: 52px; border: 2px solid var(--line); border-radius: 12px; background: #fff; cursor: pointer; color: var(--ink2); transition: border-color .15s, background .15s, transform .1s; }
+.answer-img { display: block; height: auto; mix-blend-mode: multiply; }
+.opt:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .opt:hover:not(:disabled) { border-color: var(--brand); background: var(--brand-soft); }
 .opt:active:not(:disabled) { transform: scale(.97); }
 .opt:disabled { cursor: default; }
@@ -169,7 +172,7 @@ main { margin-left: var(--side); flex: 1; min-width: 0; padding: 22px clamp(12px
   .qpanel { padding: 12px; }
   .qcard { padding: 4px; }
   .qimg { width: auto; min-width: 0; max-width: none !important; height: auto; zoom: 1; }
-  .qcard img.qimg { width: max(100%, calc(var(--w) * 0.6px)); }
-  .opts { gap: 6px; }
+  .qcard .qimg { width: max(100%, calc(var(--w) * 0.6px)); }
+  .opts { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .qnav .btn { flex: 1; padding: 9px 8px; }
 }

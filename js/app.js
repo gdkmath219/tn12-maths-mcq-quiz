@@ -82,15 +82,35 @@
     return m.firstChild;
   }
 
-  function img(q) {
-    const w = Math.round(q.w / 1.65);
-    return '<img class="qimg" src="' + q.img + '" width="' + q.w + '" height="' + q.h + '" style="--w:' + q.w + ';max-width:min(100%,' + w + 'px)" alt="Question ' + q.n + ' of Exercise ' + q.ch.exercise + ' with options (1) to (4)">';
+  function questionImage(q, review = false) {
+    const regions = window.QUIZ_CHOICES[q.id];
+    // The printed number occupies the left margin, except where the next line starts beneath it.
+    const underNumber = q.id === 'c12-q13';
+    const left = underNumber ? 0 : (q.n < 10 ? 31 : 44);
+    const mask = underNumber ? [0, 0, 65, 40] : (review ? null : regions[5]);
+    return crop(q, [left, 0, q.w - left, review ? q.h : regions[0], mask], 'qimg',
+      `Question ${q.n} of Exercise ${q.ch.exercise}${review ? ' with options (1) to (4)' : ''}`);
   }
+  function crop(q, [x, y, w, h, mask], cls, label) {
+    const cover = mask ? `<rect x="${mask[0]}" y="${mask[1]}" width="${mask[2]}" height="${mask[3]}" fill="white"/>` : '';
+    return `<svg class="${cls}" viewBox="${x} ${y} ${w} ${h}" width="${w}" height="${h}"
+      style="--w:${w};max-width:min(100%,${Math.round(w / 1.65)}px)" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}>
+      <image href="${q.img}" width="${q.w}" height="${q.h}"/>${cover}</svg>`;
+  }
+
+  function questionCard(q, selected) {
+    const regions = window.QUIZ_CHOICES[q.id];
+    const stacked = regions.slice(1, 5).some(([, , width]) => width > 450);
+    const buttons = [1, 2, 3, 4].map(o =>
+      `<button type="button" class="opt${selected === o ? ' sel' : ''}" data-o="${o}" aria-label="Option ${o}">
+        ${crop(q, regions[o], 'answer-img')}</button>`);
+    return `<div class="qcard">${questionImage(q)}</div>
+      <div class="opts${stacked ? ' stacked' : ''}" role="group" aria-label="Choose an answer">${buttons.join('')}</div>`;
+  }
+
   function markWide(root) {
     root.querySelectorAll('.qcard').forEach(c => {
-      const im = c.querySelector('img');
-      const set = () => c.classList.toggle('wide', c.scrollWidth > c.clientWidth + 4);
-      if (im.complete) set(); else im.addEventListener('load', set, { once: true });
+      c.classList.toggle('wide', c.scrollWidth > c.clientWidth + 4);
     });
   }
   window.addEventListener('resize', () => markWide(document));
@@ -170,8 +190,7 @@
       panel.innerHTML =
         '<div class="qtop"><span class="qno">Question ' + (i + 1) + ' of ' + list.length + '</span><span class="src">' + src(q) + '</span>' +
         '<button type="button" class="star' + (P.marks[q.id] ? ' on' : '') + '" data-a="mark" title="Bookmark" aria-label="Bookmark">' + (P.marks[q.id] ? '★' : '☆') + '</button></div>' +
-        '<div class="qcard">' + img(q) + '</div>' +
-        '<div class="opts" role="group" aria-label="Choose an answer">' + [1, 2, 3, 4].map(o => '<button type="button" class="opt" data-o="' + o + '">(' + o + ')</button>').join('') + '</div>' +
+        questionCard(q) +
         '<div class="feedback" aria-live="polite"></div>' +
         '<div class="qnav"><button type="button" class="btn ghost" data-a="prev"' + (i ? '' : ' disabled') + '>← Previous</button>' +
         '<button type="button" class="btn ghost" data-a="reveal">Show answer</button>' +
@@ -245,33 +264,37 @@
   <div class="b-row"><b>Chapters</b> <button type="button" class="chip" data-a="all">Select all</button><button type="button" class="chip" data-a="none">Clear</button>
     <button type="button" class="chip" data-a="v1">Volume 1</button><button type="button" class="chip" data-a="v2">Volume 2</button></div>
   <div class="ch-pick">${DATA.map(c => '<label><input type="checkbox" value="' + c.chapter + '"' + (!pre || pre.includes(c.chapter) ? ' checked' : '') + '> ' + c.chapter + '. ' + c.title + ' <span class="muted">(' + c.questions.length + ')</span></label>').join('')}</div>
-  <div class="b-row"><label>Number of questions <select data-i="n">${[10, 15, 20, 25, 30, 50, 100, 250].map(n => '<option' + (n === 25 ? ' selected' : '') + '>' + n + '</option>').join('')}</select></label>
+  <div class="b-row"><label>Number of questions <select data-i="n"></select></label>
     <label>Time limit <select data-i="t"><option value="0">No timer</option><option value="10">10 min</option><option value="15">15 min</option><option value="20" selected>20 min</option><option value="30">30 min</option><option value="60">60 min</option></select></label></div>
   <div class="b-info muted small"></div>
   <button type="button" class="btn big" data-a="start">Start test →</button>
 </div>`);
     const boxes = [...pg.querySelectorAll('.ch-pick input')];
-    const info = () => {
-      const chs = boxes.filter(b => b.checked).map(b => +b.value);
-      const avail = ALL.filter(q => chs.includes(q.ch.chapter)).length;
-      pg.querySelector('.b-info').textContent = avail + ' questions available in the selected chapters.';
-      return { chs, avail };
+    const count = pg.querySelector('[data-i=n]');
+    const selectedChapters = () => boxes.filter(b => b.checked).map(b => +b.value);
+    const updateCounts = () => {
+      const avail = selectedChapters().reduce((sum, n) => sum + chapter(n).questions.length, 0);
+      const selected = Math.min(+count.value || 25, avail);
+      const sizes = new Set([10, 15, 20, 25, 30, 50, 100, selected, avail]);
+      count.replaceChildren(...[...sizes].filter(n => n <= avail).sort((a, b) => a - b)
+        .map(n => new Option(n, n, false, n === selected)));
+      count.disabled = !avail;
+      pg.querySelector('[data-a=start]').disabled = !avail;
+      pg.querySelector('.b-info').textContent = avail
+        ? avail + ' questions available in the selected chapters.' : 'Select at least one chapter.';
     };
-    pg.addEventListener('change', info);
+    pg.querySelector('.ch-pick').addEventListener('change', updateCounts);
     pg.addEventListener('click', e => {
       const a = e.target.dataset && e.target.dataset.a;
       if (a === 'all' || a === 'none') boxes.forEach(b => { b.checked = a === 'all'; });
-      if (a === 'v1' || a === 'v2') boxes.forEach(b => { b.checked = chapter(b.value).volume === (a === 'v1' ? 1 : 2); });
-      if (a === 'start') {
-        const { chs, avail } = info();
-        if (!avail) { pg.querySelector('.b-info').textContent = 'Select at least one chapter.'; return; }
-        const n = Math.min(+pg.querySelector('[data-i=n]').value, avail);
-        location.hash = '#test/' + chs.join('-') + '/' + n + '/' + pg.querySelector('[data-i=t]').value;
+      else if (a === 'v1' || a === 'v2') boxes.forEach(b => { b.checked = chapter(b.value).volume === (a === 'v1' ? 1 : 2); });
+      else if (a === 'start') {
+        location.hash = '#test/' + selectedChapters().join('-') + '/' + count.value + '/' + pg.querySelector('[data-i=t]').value;
         return;
-      }
-      info();
+      } else return;
+      updateCounts();
     });
-    info();
+    updateCounts();
   }
 
   /* ---------- test ---------- */
@@ -293,8 +316,7 @@
       const q = list[i];
       panel.innerHTML = '<div class="qtop"><span class="qno">Question ' + (i + 1) + ' of ' + list.length + '</span><span class="src">' + src(q) + '</span>' +
         '<button type="button" class="star' + (flags[q.id] ? ' on' : '') + '" data-a="flag" title="Flag for review">⚑</button></div>' +
-        '<div class="qcard">' + img(q) + '</div>' +
-        '<div class="opts">' + [1, 2, 3, 4].map(o => '<button type="button" class="opt' + (ans[q.id] === o ? ' sel' : '') + '" data-o="' + o + '">(' + o + ')</button>').join('') + '</div>' +
+        questionCard(q, ans[q.id]) +
         '<div class="qnav"><button type="button" class="btn ghost" data-a="prev"' + (i ? '' : ' disabled') + '>← Previous</button>' +
         '<button type="button" class="btn ghost" data-a="clear">Clear answer</button>' +
         '<button type="button" class="btn" data-a="next">' + (i < list.length - 1 ? 'Save & next →' : 'Review & submit') + '</button></div>';
@@ -371,7 +393,7 @@
       '<h3>Review</h3><div class="review">' + list.map((q, k) => {
         const a = ans[q.id], ok = a === q.answer;
         return '<div class="rv ' + (ok ? 'ok' : 'no') + '"><div class="qtop"><span class="qno">' + (k + 1) + '. ' + (ok ? '<span class="ok">✓ Correct</span>' : a ? '<span class="bad">✗ Wrong</span>' : '<span class="muted">Not answered</span>') +
-          '</span><span class="src">' + src(q) + '</span></div><div class="qcard">' + img(q) + '</div>' +
+          '</span><span class="src">' + src(q) + '</span></div><div class="qcard">' + questionImage(q, true) + '</div>' +
           '<div class="small">Your answer: <b>' + (a ? '(' + a + ')' : '—') + '</b> · Correct answer: <b class="ok">(' + q.answer + ')</b></div></div>';
       }).join('') + '</div>');
     markWide(pg);

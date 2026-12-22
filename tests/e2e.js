@@ -37,6 +37,14 @@ const SHOTS = process.env.SHOTS || '.';
   });
   check('all images load, all answers are 1–4', bad.length === 0, bad.join(','));
 
+  await go('#practice/4');
+  await page.locator('.pal').nth(16).click();
+  const choices = page.locator('.opt .answer-img');
+  check('four distinct printed answer regions', await choices.evaluateAll(images =>
+    new Set(images.map(image => image.getAttribute('viewBox'))).size === 4));
+  await choices.nth(1).click();
+  check('clicking the printed answer selects option 2', await page.locator('.opt.right[data-o="2"]').count() === 1);
+
   // Practice: answering with the key is accepted for every question of every chapter.
   const rejected = [];
   for (let ch = 1; ch <= 12; ch++) {
@@ -79,7 +87,18 @@ const SHOTS = process.env.SHOTS || '.';
 
   // Test mode: 10 questions from chapter 5, answer 7 right and 3 wrong.
   await go('#test');
+  const count = page.locator('[data-i=n]');
+  const maxCount = () => count.locator('option:last-child').textContent();
+  await count.selectOption('250');
+  for (const ch of [10, 11, 12]) await page.uncheck(`.ch-pick input[value="${ch}"]`);
+  check('chapter changes cap the selected count at 185', await maxCount() === '185' && await count.inputValue() === '185');
+  await count.selectOption('15');
+  await page.click('[data-a=v1]');
+  check('volume selection keeps a valid count', await maxCount() === '130' && await count.inputValue() === '15');
+  await page.click('[data-a=all]');
+  check('select all restores 250 questions', await maxCount() === '250');
   await page.click('[data-a=none]');
+  check('no chapters disables count and start', await count.isDisabled() && await page.locator('[data-a=start]').isDisabled());
   await page.check('.ch-pick input[value="5"]');
   await page.selectOption('[data-i=n]', '10');
   await page.click('[data-a=start]');
@@ -89,7 +108,7 @@ const SHOTS = process.env.SHOTS || '.';
   let feedbackShown = false;
   for (let k = 0; k < 10; k++) {
     const ans = await currentAnswer();
-    await page.click('.opt[data-o="' + (k < 7 ? ans : (ans % 4) + 1) + '"]');
+    await page.click('.opt[data-o="' + (k < 7 ? ans : (ans % 4) + 1) + '"] .answer-img');
     if (await page.locator('.feedback').count()) feedbackShown = true;
     if (k < 9) await page.click('[data-a=next]');
   }
